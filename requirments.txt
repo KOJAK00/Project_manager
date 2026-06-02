@@ -1,0 +1,13 @@
+fastapi[standard]
+sqlmodel
+sqlalchemy
+pydantic-settings
+alembic
+asyncpg
+passlib
+pyjwt
+redis
+fastapi-mail
+asgiref
+itsdangerous
+celery
