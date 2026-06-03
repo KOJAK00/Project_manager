@@ -28,6 +28,9 @@ class InsufficientPermission(ProjectException):
 class UserNotFound(ProjectException):
     """User Not found"""
     pass
+class ProjectalreadyExists(ProjectException):
+    """Project name already exists"""
+    pass
 def create_exception_handler(
     status_code: int, initial_detail: Any
 ) -> Callable[[Request, Exception], JSONResponse]:
@@ -125,6 +128,17 @@ def register_error_handlers(app: FastAPI):
             initial_detail={
                 "message": "User not found",
                 "error_code": "user_not_found",
+            },
+        ),
+    )
+
+    app.add_exception_handler(
+        ProjectalreadyExists,
+        create_exception_handler(
+            status_code=status.HTTP_403_FORBIDDEN,
+            initial_detail={
+                "message": "Project with this name already exists",
+                "error_code": "Project_exists",
             },
         ),
     )
