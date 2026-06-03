@@ -31,6 +31,18 @@ class UserNotFound(ProjectException):
 class ProjectalreadyExists(ProjectException):
     """Project name already exists"""
     pass
+class YoureNotMember(ProjectException):
+    """Project name already exists"""
+    pass
+class ProjectNotFound(ProjectException):
+    """Project doesnt exist"""
+    pass
+class MemberAlreadyExists(ProjectException):
+    """Member is already exist"""
+    pass
+class MemberNotfound(ProjectException):
+    """Member is already exist"""
+    pass
 def create_exception_handler(
     status_code: int, initial_detail: Any
 ) -> Callable[[Request, Exception], JSONResponse]:
@@ -139,6 +151,49 @@ def register_error_handlers(app: FastAPI):
             initial_detail={
                 "message": "Project with this name already exists",
                 "error_code": "Project_exists",
+            },
+        ),
+    )
+    
+    app.add_exception_handler(
+        YoureNotMember,
+        create_exception_handler(
+            status_code=status.HTTP_403_FORBIDDEN,
+            initial_detail={
+                "message": "You're not a member in this project",
+                "error_code": "Not_A_Member",
+            },
+        ),
+    )
+
+    app.add_exception_handler(
+        ProjectNotFound,
+        create_exception_handler(
+            status_code=status.HTTP_404_NOT_FOUND,
+            initial_detail={
+                "message": "Project Not Found",
+                "error_code": "Project_Not_Found",
+            },
+        ),
+    )
+
+    app.add_exception_handler(
+        MemberAlreadyExists,
+        create_exception_handler(
+            status_code=status.HTTP_403_FORBIDDEN,
+            initial_detail={
+                "message": "Member is already exists in this project",
+                "error_code": "Member_Exists",
+            },
+        ),
+    )
+    app.add_exception_handler(
+        MemberNotfound,
+        create_exception_handler(
+            status_code=status.HTTP_404_NOT_FOUND,
+            initial_detail={
+                "message": "Member is'nt assigned to this project",
+                "error_code": "Member_Not_Found",
             },
         ),
     )

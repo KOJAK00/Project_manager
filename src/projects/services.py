@@ -1,8 +1,9 @@
-from .schemas import ProjectCreate,ProjectUpdate,ProjectWithRole
+from .schemas import ProjectCreate,ProjectUpdate,ProjectWithRole,AddMemberSchema,UpdateMemberRoleSchema
 from src.db.models import User,Project,ProjectMember,ProjectRole
 from sqlmodel.ext.asyncio.session import AsyncSession
-from src.errors import ProjectalreadyExists,InsufficientPermission
-from sqlalchemy import select
+from src.errors import ProjectalreadyExists,YoureNotMember,UserNotFound,InsufficientPermission,ProjectNotFound,MemberAlreadyExists,MemberNotfound
+from sqlmodel import select
+from src.db.enum import ROLE_LEVELS
 class project_services():
     async def get_project_by_name(self,name: str,session: AsyncSession):
         statement = select(Project).where(Project.name == name)
@@ -81,7 +82,7 @@ class project_services():
         )
 
         if not membership.first():
-            raise InsufficientPermission
+            raise YoureNotMember()
 
         project = await session.get(Project, project_id)
 
@@ -89,28 +90,26 @@ class project_services():
     async def update_project(
     self,
     project_id: int,
-    user,
     data: ProjectUpdate,
     session: AsyncSession
 ):
-        statement = (
-            select(Project, ProjectMember.role)
-            .join(ProjectMember)
-            .where(ProjectMember.project_id == project_id,
-                   ProjectMember.user_id == user.id,
-                   ProjectMember.role.in_(
-                    [ProjectRole.OWNER, ProjectRole.MANAGER]
-            ))
-        )    
-        result = await session.exec(statement)
-        if result.first() is not None:
+        
             project = await session.get(Project, project_id)
-            
+            if not project:
+                raise ProjectNotFound()
             update_data = data.model_dump(
                 exclude_unset=True
             )
-            if await self.project_exists(data.name,session):
-                raise ProjectalreadyExists
+            if "name" in update_data:
+                existing = await self.get_project_by_name(
+                    update_data["name"],
+                    session
+                )
+                print(existing)
+                print(type(existing))
+                if existing and existing.id != project_id:
+                    raise ProjectalreadyExists()
+                
             for key, value in update_data.items():
                 setattr(project, key, value)
 
@@ -120,24 +119,13 @@ class project_services():
             await session.refresh(project)
 
             return project
-        raise InsufficientPermission()
     
     async def delete_project(
         self,
         project_id: int,
-        user,
         session: AsyncSession
     ):
-        statement = (
-            select(Project, ProjectMember.role)
-            .join(ProjectMember)
-            .where(ProjectMember.project_id == project_id,
-                   ProjectMember.user_id == user.id,
-                   ProjectMember.role == "OWNER"
-                   )
-        )    
-        result = await session.exec(statement)
-        if result.first() is not None:
+        
             project = await session.get(
                 Project,
                 project_id
@@ -147,4 +135,131 @@ class project_services():
 
             await session.commit()
             return {"message": "Project deleted successfully"}
-        raise InsufficientPermission()
+    
+
+    async def add_member(
+        self,
+        project_id: int,
+        data: AddMemberSchema,
+        session: AsyncSession,
+    ):
+        project = await session.get(Project, project_id)
+
+        if not project:
+            raise ProjectNotFound()
+
+        user = await session.get(User, data.user_id)
+
+        if not user:
+            raise UserNotFound()
+
+        statement = select(ProjectMember).where(
+            ProjectMember.project_id == project_id,
+            ProjectMember.user_id == data.user_id
+        )
+
+        result = await session.exec(statement)
+
+        if result.first():
+            raise MemberAlreadyExists()
+
+        member = ProjectMember(
+            user_id=data.user_id,
+            project_id=project_id,
+            role=data.role
+        )
+
+        session.add(member)
+
+        await session.commit()
+
+        await session.refresh(member)
+
+        return member
+    
+    async def get_members(
+        self,
+        project_id: int,
+        session: AsyncSession
+    ):
+        statement = (
+            select(
+                User.id,
+                User.username,
+                User.email,
+                ProjectMember.role
+            )
+            .join(
+                ProjectMember,
+                User.id == ProjectMember.user_id
+            )
+            .where(
+                ProjectMember.project_id == project_id
+            )
+        )
+
+        result = await session.exec(statement)
+
+        rows = result.all()
+
+        return [
+            {
+                "user_id": user_id,
+                "username": username,
+                "email": email,
+                "role": role
+            }
+            for user_id, username, email, role in rows
+        ]
+    
+    async def update_member_role(
+        self,
+        project_id: int,
+        user_id: int,
+        data: UpdateMemberRoleSchema,
+        session: AsyncSession,
+        current_membership
+    ):
+        member = await session.get(
+            ProjectMember,
+            (user_id, project_id)
+        )
+
+        if not member:
+            raise MemberNotfound()
+        
+        if ROLE_LEVELS[member.role] >= ROLE_LEVELS[current_membership.role] or ROLE_LEVELS[data.role]>ROLE_LEVELS[current_membership.role]:
+            raise InsufficientPermission()
+        member.role = data.role
+
+        session.add(member)
+
+        await session.commit()
+
+        await session.refresh(member)
+
+        return member
+    
+    async def remove_member(
+    self,
+    project_id: int,
+    user_id: int,
+    session: AsyncSession,
+    current_membership
+):
+        member = await session.get(
+            ProjectMember,
+            (user_id, project_id)
+        )
+        if ROLE_LEVELS[member.role] >= ROLE_LEVELS[current_membership.role]:
+            raise InsufficientPermission()
+        if not member:
+            raise MemberNotfound()
+
+        await session.delete(member)
+
+        await session.commit()
+
+        return {
+            "message": "Member removed successfully"
+        }

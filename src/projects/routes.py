@@ -2,10 +2,12 @@ from fastapi import APIRouter,status,Depends
 from .services import project_services
 from src.db.main import get_session
 from sqlmodel.ext.asyncio.session import AsyncSession
-from .schemas import ProjectCreate,ProjectRead,ProjectWithRole,ProjectUpdate
-from src.db.models import User
+from .schemas import ProjectCreate,ProjectRead,ProjectWithRole,ProjectMemberRead,UpdateMemberRoleSchema,ProjectUpdate,AddMemberSchema
 from typing import List
+from .dependencies import RequireProjectRoles,get_project_membership
 from src.auth.dependencies import get_current_user,IsVerified
+from src.db.enum import ProjectRole
+
 
 projects_router = APIRouter()
 projectservices = project_services()
@@ -38,18 +40,100 @@ async def get_project(
     session: AsyncSession =Depends(get_session)
 ):
     return await projectservices.get_project(id,current_user,session)
+
 @projects_router.post("/{id}",status_code=status.HTTP_202_ACCEPTED,response_model=ProjectRead)
 async def update_project(
     project_id: int,
     data: ProjectUpdate,
-    user = Depends(get_current_user),
+    _= Depends(RequireProjectRoles(ProjectRole.OWNER,ProjectRole.MANAGER)),
     session: AsyncSession = Depends(get_session)
 ):
-    return await projectservices.update_project(project_id,user,data,session)
-@projects_router.delete("/{id}")
+    return await projectservices.update_project(project_id,data,session)
+
+@projects_router.delete("/{project_id}")
 async def delete_project(
     project_id: int,
-    user = Depends(get_current_user),
+    _= Depends(RequireProjectRoles(ProjectRole.OWNER)),
     session: AsyncSession = Depends(get_session)
 ):
-    return await projectservices.delete_project(project_id,user,session)
+    return await projectservices.delete_project(project_id,session)
+@projects_router.post(
+    "/{project_id}/members"
+)
+async def add_member(
+    project_id: int,
+    data: AddMemberSchema,
+    session: AsyncSession = Depends(get_session),
+    _= Depends(
+        RequireProjectRoles(
+            ProjectRole.OWNER,
+            ProjectRole.MANAGER
+        )
+    )
+):
+    return await projectservices.add_member(
+        project_id,
+        data,
+        session
+    )
+
+@projects_router.get(
+    "/{project_id}/members",
+    response_model=list[ProjectMemberRead]
+)
+async def get_members(
+    project_id: int,
+    session: AsyncSession = Depends(get_session),
+
+    _  = Depends(
+        get_project_membership
+    )
+):
+    return await projectservices.get_members(
+        project_id,
+        session
+    )
+@projects_router.patch(
+    "/{project_id}/members/{user_id}"
+)
+async def update_member_role(
+    project_id: int,
+    user_id: int,
+    data: UpdateMemberRoleSchema,
+    session: AsyncSession = Depends(get_session),
+
+    current_membership = Depends(
+        RequireProjectRoles(
+            ProjectRole.OWNER,
+            ProjectRole.MANAGER
+        )
+    )
+):
+    return await projectservices.update_member_role(
+        project_id,
+        user_id,
+        data,
+        session,
+        current_membership
+    )
+@projects_router.delete(
+    "/{project_id}/members/{user_id}"
+)
+async def remove_member(
+    project_id: int,
+    user_id: int,
+    session: AsyncSession = Depends(get_session),
+
+    current_membership= Depends(
+        RequireProjectRoles(
+            ProjectRole.OWNER,
+            ProjectRole.MANAGER
+        )
+    )
+):
+    return await projectservices.remove_member(
+        project_id,
+        user_id,
+        session,
+        current_membership
+    )
