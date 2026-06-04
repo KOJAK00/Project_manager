@@ -41,7 +41,16 @@ class MemberAlreadyExists(ProjectException):
     """Member is already exist"""
     pass
 class MemberNotfound(ProjectException):
-    """Member is already exist"""
+    """Member is not found"""
+    pass
+class TaskNotfound(ProjectException):
+    """task is not found"""
+    pass
+class TaskAlreaadyAssigned(ProjectException):
+    """task is already assigned to the same user"""
+    pass
+class UserNotInProject(ProjectException):
+    """User isnot in this project"""
     pass
 def create_exception_handler(
     status_code: int, initial_detail: Any
@@ -187,6 +196,7 @@ def register_error_handlers(app: FastAPI):
             },
         ),
     )
+    
     app.add_exception_handler(
         MemberNotfound,
         create_exception_handler(
@@ -194,6 +204,39 @@ def register_error_handlers(app: FastAPI):
             initial_detail={
                 "message": "Member is'nt assigned to this project",
                 "error_code": "Member_Not_Found",
+            },
+        ),
+    )
+
+    app.add_exception_handler(
+        TaskNotfound,
+        create_exception_handler(
+            status_code=status.HTTP_404_NOT_FOUND,
+            initial_detail={
+                "message": "Task is nout found",
+                "error_code": "Task_Not_Found",
+            },
+        ),
+    )
+
+    app.add_exception_handler(
+        TaskAlreaadyAssigned,
+        create_exception_handler(
+            status_code=status.HTTP_403_FORBIDDEN,
+            initial_detail={
+                "message": "Task is already assigned",
+                "error_code": "Task_Found",
+            },
+        ),
+    )
+
+    app.add_exception_handler(
+        UserNotInProject,
+        create_exception_handler(
+            status_code=status.HTTP_404_NOT_FOUND,
+            initial_detail={
+                "message": "User is not in this project",
+                "error_code": "UserNot_InProject",
             },
         ),
     )

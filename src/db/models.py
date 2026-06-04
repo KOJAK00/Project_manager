@@ -3,13 +3,13 @@ from sqlalchemy import Column, Integer,String, Enum as SQLEnum
 from pydantic import EmailStr
 from sqlmodel import SQLModel, Field,Relationship
 import sqlalchemy.dialects.postgresql as pg
-from .enum import ProjectRole
+from .enum import ProjectRole,TaskStatus,TaskPriority
 
 class ProjectMember(SQLModel, table=True):
     __tablename__ = "project_members"
     user_id: int = Field(foreign_key="users.id", primary_key=True)
     project_id: int = Field(foreign_key="projects.id", primary_key=True)
-    role: ProjectRole = Field(sa_column=Column(SQLEnum(ProjectRole),nullable=False))
+    role: ProjectRole = Field(sa_type=SQLEnum(ProjectRole),nullable=False)
 
 class User(SQLModel, table=True):
     __tablename__ = "users"
@@ -18,10 +18,8 @@ class User(SQLModel, table=True):
     email: EmailStr = Field(sa_column=Column(String(255),unique=True,nullable=False))
     hashed_password: str = Field(sa_column=Column(String(255),nullable=False))
     is_verified: bool = Field(default=False)
-    projects: list["Project"] = Relationship(
-        back_populates="users",
-        link_model=ProjectMember
-    )
+    projects: list["Project"] = Relationship(back_populates="users",link_model=ProjectMember)
+    tasks: list["Task"] = Relationship(back_populates="assignee")
 
 
 
@@ -31,7 +29,19 @@ class Project(SQLModel, table=True):
     name : str = Field(sa_column=Column(String(50),unique=True,nullable=False))
     description : str = Field(sa_column=Column(String(255),nullable=False))
     created_at: datetime = Field(sa_column=Column(pg.TIMESTAMP, default=datetime.now))
-    users: list["User"] = Relationship(
-        back_populates="projects",
-        link_model=ProjectMember
-    )
+    users: list["User"] = Relationship(back_populates="projects",link_model=ProjectMember)
+    tasks: list["Task"] = Relationship(back_populates="project")
+
+class Task(SQLModel, table=True):
+    __tablename__ = "tasks"
+
+    id: int | None = Field(default=None,primary_key=True)
+    title: str = Field(sa_column=Column(String(100), nullable=False))
+    description: str | None = Field(default=None,sa_column=Column(String(500)))
+    status: TaskStatus = Field(sa_type=SQLEnum(TaskStatus),default=TaskStatus.TODO)
+    task_priority: TaskPriority = Field(sa_type=SQLEnum(TaskPriority),default=TaskPriority.LOW)    
+    project_id: int = Field(foreign_key="projects.id")
+    assigned_to: int | None = Field(default=None,foreign_key="users.id")
+    created_at: datetime = Field(sa_column=Column(pg.TIMESTAMP,default=datetime.now()))
+    project: "Project" = Relationship(back_populates="tasks")   
+    assignee: "User" = Relationship(back_populates="tasks") 

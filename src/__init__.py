@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from src.auth.routes import auth_router
 from src.errors import register_error_handlers
 from src.projects.routes import projects_router
-
+from src.tasks.routes import tasks_router
 version = 'v1'
 version_prefix =f"/api/{version}"
 app = FastAPI(
@@ -14,4 +14,5 @@ app = FastAPI(
 register_error_handlers(app)
 app.include_router(auth_router,prefix=f"{version_prefix}/user", tags=['users'])
 app.include_router(projects_router,prefix=f"{version_prefix}/projects", tags=['projects'])
+app.include_router(tasks_router,prefix=f"{version_prefix}/tasks", tags=['tasks'])
 
