@@ -20,6 +20,7 @@ class User(SQLModel, table=True):
     is_verified: bool = Field(default=False)
     projects: list["Project"] = Relationship(back_populates="users",link_model=ProjectMember)
     tasks: list["Task"] = Relationship(back_populates="assignee")
+    comments: list["Comment"] = Relationship(back_populates="user")
 
 
 
@@ -45,3 +46,14 @@ class Task(SQLModel, table=True):
     created_at: datetime = Field(sa_column=Column(pg.TIMESTAMP,default=datetime.now()))
     project: "Project" = Relationship(back_populates="tasks")   
     assignee: "User" = Relationship(back_populates="tasks") 
+    comments: list["Comment"] = Relationship(back_populates="task")
+
+class Comment(SQLModel, table=True):
+    __tablename__ = "comments"
+    id: int | None = Field(default=None, primary_key=True)
+    content: str = Field(sa_column=Column(String(1000), nullable=False))
+    task_id: int = Field(foreign_key="tasks.id")
+    user_id: int = Field(foreign_key="users.id")
+    created_at: datetime = Field(sa_column=Column(pg.TIMESTAMP,default=datetime.utcnow))
+    task: "Task" = Relationship(back_populates="comments")
+    user: "User" = Relationship(back_populates="comments")   

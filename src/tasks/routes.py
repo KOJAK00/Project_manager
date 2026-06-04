@@ -9,7 +9,7 @@ tasks_router = APIRouter()
 task_service = TaskService()
 
 @tasks_router.post(
-    "/create_task",
+    "projects/{project_id}/tasks/create_task",
     response_model=TaskRead)
 async def create_task(
     project_id: int,
@@ -24,7 +24,7 @@ async def create_task(
 ):
     return await task_service.create_task(project_id,data,session)
 
-@tasks_router.get("/",response_model=List[TaskRead])
+@tasks_router.get("/projects/{project_id}/tasks/",response_model=List[TaskRead])
 async def get_project_tasks(
     project_id: int,
     session: AsyncSession=Depends(get_session),
@@ -32,7 +32,7 @@ async def get_project_tasks(
 ):
     return await task_service.get_project_tasks(project_id,session)
 
-@tasks_router.get("/{task_id}",response_model=TaskRead)
+@tasks_router.get("projects/{project_id}/tasks/{task_id}",response_model=TaskRead)
 async def get_task(
         project_id: int,
         task_id: int,
@@ -41,7 +41,7 @@ async def get_task(
     ):
     return await task_service.get_task(project_id,task_id,session)
 
-@tasks_router.patch("/{task_id}/assign")
+@tasks_router.patch("projects/{project_id}/tasks/{task_id}/assign")
 async def assign_task(
     project_id: int,
     task_id: int,
@@ -55,7 +55,7 @@ async def assign_task(
 ):
     return await task_service.assign_task(project_id,task_id,data,session)
         
-@tasks_router.patch("/{task_id}/status")
+@tasks_router.patch("projects/tasks/{task_id}/status")
 async def update_task_status(
     task_id: int,
     data: UpdateTaskStatus,
@@ -70,7 +70,7 @@ async def update_task_status(
 ):
     return await task_service.update_task_status(task_id,data,session)        
 
-@tasks_router.delete("/{task_id}")
+@tasks_router.delete("projects/tasks/{task_id}")
 async def delete_task(
     task_id: int,
     session: AsyncSession = Depends(get_session),
