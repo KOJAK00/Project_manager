@@ -52,6 +52,9 @@ class TaskAlreaadyAssigned(ProjectException):
 class UserNotInProject(ProjectException):
     """User isnot in this project"""
     pass
+class NotificationNotFound(ProjectException):
+    """Notification not found"""
+    pass
 def create_exception_handler(
     status_code: int, initial_detail: Any
 ) -> Callable[[Request, Exception], JSONResponse]:
@@ -237,6 +240,17 @@ def register_error_handlers(app: FastAPI):
             initial_detail={
                 "message": "User is not in this project",
                 "error_code": "UserNot_InProject",
+            },
+        ),
+    )
+
+    app.add_exception_handler(
+        NotificationNotFound,
+        create_exception_handler(
+            status_code=status.HTTP_404_NOT_FOUND,
+            initial_detail={
+                "message": "Notification not found",
+                "error_code": "notification_not_found",
             },
         ),
     )

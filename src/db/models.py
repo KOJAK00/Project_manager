@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer,String, Enum as SQLEnum
+from sqlalchemy import Column, Integer,String, Enum as SQLEnum,ForeignKey,Boolean,DateTime
 from pydantic import EmailStr
 from sqlmodel import SQLModel, Field,Relationship
 import sqlalchemy.dialects.postgresql as pg
@@ -57,3 +57,13 @@ class Comment(SQLModel, table=True):
     created_at: datetime = Field(sa_column=Column(pg.TIMESTAMP,default=datetime.utcnow))
     task: "Task" = Relationship(back_populates="comments")
     user: "User" = Relationship(back_populates="comments")   
+
+class Notification(SQLModel, table=True):
+    __tablename__ = "notifications"
+    id: int | None = Field(
+        default=None,
+        sa_column=Column(Integer,primary_key=True,autoincrement=True))
+    user_id: int = Field(sa_column=Column(Integer,ForeignKey("users.id", ondelete="CASCADE"),nullable=False))
+    message: str = Field(sa_column=Column(String(500),nullable=False))
+    is_read: bool = Field(default=False,sa_column=Column(Boolean,nullable=False,default=False))
+    created_at: datetime = Field(default_factory=datetime.utcnow,sa_column=Column(DateTime,nullable=False))    
