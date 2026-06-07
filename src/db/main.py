@@ -3,9 +3,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlalchemy.orm import sessionmaker
 from src.config import Config
+from sqlalchemy.pool import NullPool
 engine = AsyncEngine(
     create_engine(
         url = Config.DATABASE_URL, 
+        poolclass=NullPool,
     )
 )
 async def init_db():
