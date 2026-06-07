@@ -1,9 +1,12 @@
 from .schemas import ProjectCreate,ProjectUpdate,ProjectWithRole,AddMemberSchema,UpdateMemberRoleSchema
-from src.db.models import User,Project,ProjectMember,ProjectRole
+from src.db.models import User,Project,ProjectMember,ProjectRole,AuditAction
 from sqlmodel.ext.asyncio.session import AsyncSession
 from src.errors import ProjectalreadyExists,YoureNotMember,UserNotFound,InsufficientPermission,ProjectNotFound,MemberAlreadyExists,MemberNotfound
 from sqlmodel import select
 from src.db.enum import ROLE_LEVELS
+from src.auditlog.service import AuditService
+audit_service = AuditService()
+
 class project_services():
     async def get_project_by_name(self,name: str,session: AsyncSession):
         statement = select(Project).where(Project.name == name)
@@ -20,6 +23,7 @@ class project_services():
     async def create_project(
         self,
         data: ProjectCreate,
+        bg_tasks,
         current_user: User,
         session: AsyncSession
     ):
@@ -29,7 +33,14 @@ class project_services():
         session.add(project)
         await session.commit()
         await session.refresh(project)
-
+        bg_tasks.add_task(
+            audit_service.create_log,
+            action=AuditAction.CREATE_PROJECT,
+            entity_type="PROJECT",
+            entity_id=project.id,
+            user_id=current_user.id,
+            session=session
+        ) 
         membership = ProjectMember(
             user_id=current_user.id,
             project_id=project.id,
@@ -90,7 +101,9 @@ class project_services():
     async def update_project(
     self,
     project_id: int,
+    bg_tasks,
     data: ProjectUpdate,
+    current_user,
     session: AsyncSession
 ):
         
@@ -115,6 +128,14 @@ class project_services():
 
             session.add(project)
 
+            bg_tasks.add_task(
+            audit_service.create_log,
+            action=AuditAction.UPDATE_PROJECT,
+            entity_type="PROJECT",
+            entity_id=project.id,
+            user_id=current_user.id,
+            session=session
+        ) 
             await session.commit()
             await session.refresh(project)
 
@@ -123,6 +144,8 @@ class project_services():
     async def delete_project(
         self,
         project_id: int,
+        bg_tasks,
+        current_user,
         session: AsyncSession
     ):
         
@@ -130,7 +153,14 @@ class project_services():
                 Project,
                 project_id
             )
-
+            bg_tasks.add_task(
+            audit_service.create_log,
+            action=AuditAction.DELETE_PROJECT,
+            entity_type="PROJECT",
+            entity_id=project.id,
+            user_id=current_user.id,
+            session=session
+        ) 
             await session.delete(project)
 
             await session.commit()
@@ -140,7 +170,9 @@ class project_services():
     async def add_member(
         self,
         project_id: int,
+        bg_tasks,
         data: AddMemberSchema,
+        current_user,
         session: AsyncSession,
     ):
         project = await session.get(Project, project_id)
@@ -168,6 +200,14 @@ class project_services():
             project_id=project_id,
             role=data.role
         )
+        bg_tasks.add_task(
+            audit_service.create_log,
+            action=AuditAction.ADD_MEMBER,
+            entity_type="PROJECT",
+            entity_id=project.id,
+            user_id=current_user.id,
+            session=session
+        ) 
 
         session.add(member)
 
@@ -216,7 +256,9 @@ class project_services():
         self,
         project_id: int,
         user_id: int,
+        bg_tasks,
         data: UpdateMemberRoleSchema,
+        current_user,
         session: AsyncSession,
         current_membership
     ):
@@ -237,7 +279,14 @@ class project_services():
         await session.commit()
 
         await session.refresh(member)
-
+        bg_tasks.add_task(
+            audit_service.create_log,
+            action=AuditAction.CHANGE_ROLE,
+            entity_type="PROJECT",
+            entity_id=project_id,
+            user_id=current_user.id,
+            session=session
+        ) 
         return member
     
     async def remove_member(

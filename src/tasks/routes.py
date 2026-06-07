@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, BackgroundTasks
 from sqlmodel.ext.asyncio.session import AsyncSession
 from src.db.main import get_session
 from .schemas import TaskCreate, TaskRead,AssignTaskSchema,UpdateTaskStatus
 from .service import TaskService
-from src.projects.dependencies import RequireProjectRoles,ProjectRole,get_project_membership
+from src.projects.dependencies import RequireProjectRoles,ProjectRole,get_project_membership,get_current_user
 from typing import List
+from src. db.models import User
 tasks_router = APIRouter()
 task_service = TaskService()
 
@@ -13,7 +14,9 @@ task_service = TaskService()
     response_model=TaskRead)
 async def create_task(
     project_id: int,
+    bg_tasks: BackgroundTasks,
     data: TaskCreate,
+    user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
     _ = Depends(
         RequireProjectRoles(
@@ -22,7 +25,7 @@ async def create_task(
         )
     )
 ):
-    return await task_service.create_task(project_id,data,session)
+    return await task_service.create_task(project_id,bg_tasks,data,user,session)
 
 @tasks_router.get("/projects/{project_id}/tasks/",response_model=List[TaskRead])
 async def get_project_tasks(
@@ -58,7 +61,9 @@ async def assign_task(
 @tasks_router.patch("projects/tasks/{task_id}/status")
 async def update_task_status(
     task_id: int,
+    bg_tasks:BackgroundTasks,
     data: UpdateTaskStatus,
+    user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
     _ = Depends(
         RequireProjectRoles(
@@ -68,11 +73,13 @@ async def update_task_status(
         )
     )
 ):
-    return await task_service.update_task_status(task_id,data,session)        
+    return await task_service.update_task_status(task_id,bg_tasks,data,user,session)        
 
 @tasks_router.delete("projects/tasks/{task_id}")
 async def delete_task(
     task_id: int,
+    bg_task: BackgroundTasks,
+    user:User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
     _ = Depends(
         RequireProjectRoles(
@@ -81,4 +88,4 @@ async def delete_task(
         )
     )
 ):
-    return await task_service.delete_task(task_id,session)
+    return await task_service.delete_task(task_id,bg_task,user,session)

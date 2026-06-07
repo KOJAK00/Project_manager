@@ -3,7 +3,7 @@ from sqlalchemy import Column, Integer,String, Enum as SQLEnum,ForeignKey,Boolea
 from pydantic import EmailStr
 from sqlmodel import SQLModel, Field,Relationship
 import sqlalchemy.dialects.postgresql as pg
-from .enum import ProjectRole,TaskStatus,TaskPriority
+from .enum import ProjectRole,TaskStatus,TaskPriority,AuditAction
 
 class ProjectMember(SQLModel, table=True):
     __tablename__ = "project_members"
@@ -66,4 +66,14 @@ class Notification(SQLModel, table=True):
     user_id: int = Field(sa_column=Column(Integer,ForeignKey("users.id", ondelete="CASCADE"),nullable=False))
     message: str = Field(sa_column=Column(String(500),nullable=False))
     is_read: bool = Field(default=False,sa_column=Column(Boolean,nullable=False,default=False))
-    created_at: datetime = Field(default_factory=datetime.utcnow,sa_column=Column(DateTime,nullable=False))    
+    created_at: datetime = Field(default_factory=datetime.utcnow,sa_column=Column(DateTime,nullable=False))
+
+class AuditLog(SQLModel, table=True):
+    __tablename__ = "audit_logs"
+
+    id: int | None = Field(default=None,sa_column=Column(Integer,primary_key=True,autoincrement=True))
+    action: AuditAction= Field(sa_type=SQLEnum(AuditAction),nullable=False)
+    entity_type: str = Field(sa_column=Column(String(500),nullable=False))
+    entity_id: int= Field(sa_column=Column(Integer,nullable=False))
+    user_id: int = Field(foreign_key="users.id")
+    created_at: datetime = Field(default_factory=datetime.utcnow,sa_column=Column(DateTime,nullable=False))
