@@ -46,7 +46,7 @@ class UserService:
         await session.commit()  
 
         return user
-    async def create_user(self, user_data: UserCreateModel,bg_tasks : BackgroundTasks,session: AsyncSession):
+    async def create_user(self, user_data: UserCreateModel,session: AsyncSession):
         email = user_data.email
         user_data_dict = user_data.model_dump()
 
@@ -107,7 +107,7 @@ class UserService:
         )
     
     async def password_reset_request(self,email_data,
-                                 bg_tasks:BackgroundTasks,session:AsyncSession):
+                                 session:AsyncSession):
         email = email_data.email
         if not await self.user_exists(email,session):
             raise UserNotFound()

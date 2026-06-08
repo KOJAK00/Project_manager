@@ -69,7 +69,7 @@ def register_error_handlers(app: FastAPI):
     app.add_exception_handler(
         UserAlreadyExists,
         create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=status.HTTP_409_CONFLICT,
             initial_detail={
                 "message": "User with this informations already exists",
                 "error_code": "user_exists",
@@ -79,7 +79,7 @@ def register_error_handlers(app: FastAPI):
     app.add_exception_handler(
         InvalidCredentials,
         create_exception_handler(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_401_UNAUTHORIZED,
             initial_detail={
                 "message": "Invalid Email Or Password",
                 "error_code": "invalid_email_or_password",
@@ -114,7 +114,7 @@ def register_error_handlers(app: FastAPI):
     app.add_exception_handler(
         InsufficientPermission,
         create_exception_handler(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_403_FORBIDDEN,
             initial_detail={
                 "message": "You do not have enough permissions to perform this action",
                 "error_code": "insufficient_permissions",
@@ -125,7 +125,7 @@ def register_error_handlers(app: FastAPI):
     app.add_exception_handler(
         RefreshTokenRequired,
         create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=status.HTTP_401_UNAUTHORIZED,
             initial_detail={
                 "message": "Please provide a valid refresh token",
                 "resolution": "Please get an refresh token",
@@ -159,7 +159,7 @@ def register_error_handlers(app: FastAPI):
     app.add_exception_handler(
         ProjectalreadyExists,
         create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=status.HTTP_409_CONFLICT,
             initial_detail={
                 "message": "Project with this name already exists",
                 "error_code": "Project_exists",
@@ -192,7 +192,7 @@ def register_error_handlers(app: FastAPI):
     app.add_exception_handler(
         MemberAlreadyExists,
         create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=status.HTTP_409_CONFLICT,
             initial_detail={
                 "message": "Member is already exists in this project",
                 "error_code": "Member_Exists",
@@ -225,7 +225,7 @@ def register_error_handlers(app: FastAPI):
     app.add_exception_handler(
         TaskAlreaadyAssigned,
         create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=status.HTTP_409_CONFLICT,
             initial_detail={
                 "message": "Task is already assigned",
                 "error_code": "Task_Found",

@@ -12,11 +12,10 @@ isverified = IsVerified()
 )
 async def create_user_account(
     user_data: UserCreateModel,
-    bg_tasks : BackgroundTasks,
     session: AsyncSession = Depends(get_session)
 ):
     
-    return await user_service.create_user(user_data,bg_tasks,session)
+    return await user_service.create_user(user_data,session)
 @auth_router.get("/verify/{token}")
 async def verify_user_account(token:str,session:AsyncSession=Depends(get_session)):
     
@@ -35,11 +34,10 @@ async def get_current_logged_user(
 
 @auth_router.post("/password-reset-request")
 async def password_reset_request(email_data: PasswordResetRequestModel,
-                                 bg_tasks:BackgroundTasks,
                                  session: AsyncSession = Depends(get_session)
 ):
     
-    return await user_service.password_reset_request(email_data,bg_tasks,session)
+    return await user_service.password_reset_request(email_data,session)
 
 
 @auth_router.post("/password-reset-confirm/{token}")
