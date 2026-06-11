@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime,date
 from sqlalchemy import Column, Integer,String, Enum as SQLEnum,ForeignKey,Boolean,DateTime
 from pydantic import EmailStr
 from sqlmodel import SQLModel, Field,Relationship
@@ -44,9 +44,11 @@ class Task(SQLModel, table=True):
     project_id: int = Field(foreign_key="projects.id")
     assigned_to: int | None = Field(default=None,foreign_key="users.id")
     created_at: datetime = Field(sa_column=Column(pg.TIMESTAMP,default=datetime.now()))
+    due_date: date | None = Field(default=None)
     project: "Project" = Relationship(back_populates="tasks")   
     assignee: "User" = Relationship(back_populates="tasks") 
     comments: list["Comment"] = Relationship(back_populates="task")
+
 
 class Comment(SQLModel, table=True):
     __tablename__ = "comments"

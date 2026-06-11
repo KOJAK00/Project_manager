@@ -55,8 +55,12 @@ class UserNotInProject(ProjectException):
 class NotificationNotFound(ProjectException):
     """Notification not found"""
     pass
+class DueDateOnHoliday(ProjectException):
+    """There's a public holiday in this day"""
+
 def create_exception_handler(
     status_code: int, initial_detail: Any
+
 ) -> Callable[[Request, Exception], JSONResponse]:
 
     async def exception_handler(request: Request, exc: ProjectException):
@@ -254,3 +258,13 @@ def register_error_handlers(app: FastAPI):
             },
         ),
     )
+    app.add_exception_handler(
+    DueDateOnHoliday,
+    create_exception_handler(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        initial_detail={
+            "message": "Due date falls on an official public holiday",
+            "error_code": "due_date_holiday",
+        },
+    ),
+)

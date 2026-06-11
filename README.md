@@ -158,7 +158,9 @@ ReDoc:
 ```text
 http://localhost:8000/redoc
 ```
-
+---
+### External API
+The system integrates with the Nager.Date Public Holidays API. When creating tasks, due dates are validated against official public holidays to prevent scheduling work on non-working days.
 ---
 
 ## Demo Accounts

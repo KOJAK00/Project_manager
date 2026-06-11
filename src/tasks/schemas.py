@@ -1,10 +1,11 @@
 from pydantic import BaseModel
 from src.db.enum import TaskStatus,TaskPriority
-from datetime import datetime
+from datetime import datetime,date
 class TaskCreate(BaseModel):
     title: str
     description: str | None = None
     task_priority : TaskPriority
+    due_date: date
 
 class TaskRead(TaskCreate):
     id: int 

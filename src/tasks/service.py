@@ -1,13 +1,34 @@
 from sqlmodel.ext.asyncio.session import AsyncSession
 from src.db.models import Task, Project, ProjectMember
 from .schemas import TaskCreate,AssignTaskSchema,UpdateTaskStatus
-from src.errors import ProjectNotFound,TaskNotfound,TaskAlreaadyAssigned,UserNotInProject
+from src.errors import ProjectNotFound,TaskNotfound,TaskAlreaadyAssigned,UserNotInProject,DueDateOnHoliday
 from sqlmodel import select
 from src.auditlog.service import AuditService
 from src.db.enum import AuditAction
+import httpx
 audit_service = AuditService()
 class TaskService:
 
+    async def is_holiday(
+        self,
+        date_str: str,
+        country_code: str = "TR"
+    ) -> tuple[bool, str | None]:
+        
+        year = date_str.split("-")[0]
+        url = (
+            f"https://date.nager.at/api/v3/PublicHolidays/"
+            f"{year}/{country_code}"
+        )
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url)
+        response.raise_for_status()
+        holidays = response.json()
+        for holiday in holidays:
+            if holiday["date"] == date_str:
+                return True, holiday["name"]
+        return False, None
+    
     async def create_task(
         self,
         project_id: int,
@@ -16,6 +37,13 @@ class TaskService:
         user,
         session: AsyncSession
     ):
+        if data.due_date:
+            is_holiday, holiday_name = await self.is_holiday(
+            data.due_date.isoformat(),
+            "TR"
+        ) 
+            if is_holiday:
+                raise DueDateOnHoliday()
         project = await session.get(Project, project_id)
         if not project:
             raise ProjectNotFound()
