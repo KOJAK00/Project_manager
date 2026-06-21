@@ -5,6 +5,10 @@ import logging
 import jwt
 import uuid
 from itsdangerous import URLSafeTimedSerializer
+import secrets
+import hashlib
+
+
 
 passwd_context = CryptContext(
     schemes=['bcrypt']
@@ -64,4 +68,10 @@ def decode_url_safe_token(token:str):
        return token_data
     except Exception as e:
         logging.error(str(e))
-           
+
+def generate_reset_code():
+    return str(secrets.randbelow(1000000)).zfill(6)   
+
+def hash_reset_code(code: str) -> str:
+    return hashlib.sha256(code.encode()).hexdigest()
+    

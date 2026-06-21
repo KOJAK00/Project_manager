@@ -40,14 +40,13 @@ async def password_reset_request(email_data: PasswordResetRequestModel,
     return await user_service.password_reset_request(email_data,session)
 
 
-@auth_router.post("/password-reset-confirm/{token}")
+@auth_router.post("/password-reset-confirm/")
 async def reset_account_password(
-    token: str,
-    passwords: PasswordResetConfirmModel,
+    data: PasswordResetConfirmModel,
     session: AsyncSession = Depends(get_session),
 ):
     
-    return await user_service.reset_account_password(token,passwords,session)
+    return await user_service.reset_account_password(data,session)
 
 
 @auth_router.get("/refresh_token")

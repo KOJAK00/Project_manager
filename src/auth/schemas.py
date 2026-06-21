@@ -20,5 +20,7 @@ class PasswordResetRequestModel(BaseModel):
 
 
 class PasswordResetConfirmModel(BaseModel):
+    email: EmailStr
+    code: str
     new_password: str
-    confirm_new_password: str    
+    confirm_new_password: str

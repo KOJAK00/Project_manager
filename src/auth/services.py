@@ -10,7 +10,7 @@ from datetime import timedelta,datetime
 from src.celery_tasks import send_email
 from src.config import Config
 
-from .utils import create_access_token, verify_password,generate_password_hash,create_url_safe_token,decode_url_safe_token
+from .utils import hash_reset_code,generate_reset_code,create_access_token, verify_password,generate_password_hash,create_url_safe_token,decode_url_safe_token
 REFRESH_TOKEN_EXPIRY=2 
 
 class UserService:
@@ -109,19 +109,40 @@ class UserService:
     async def password_reset_request(self,email_data,
                                  session:AsyncSession):
         email = email_data.email
-        if not await self.user_exists(email,session):
-            raise UserNotFound()
-        token = create_url_safe_token({"email": email})
+        user = await self.get_user_by_email(email, session)
 
-        link = f"http://{Config.DOMAIN}/api/v1/user/password-reset-confirm/{token}"
+        if not user:
+            return JSONResponse(
+            content={
+                "message": (
+                    "If an account exists, "
+                    "a password reset code has been sent."
+                )
+            },
+            status_code=200
+        )
+        code = generate_reset_code()
+        user.reset_code_hash = hash_reset_code(code)
+        user.reset_code_expires_at = (
+        datetime.utcnow() + timedelta(minutes=10)
+    )
+        user.reset_code_attempts = 0
+        await session.commit()
+
+        
 
         html_message = f"""
-        <h1>Reset Your Password</h1>
-        <p>Please click this <a href="{link}">link</a> to Reset Your Password</p>
+        <h1>Password Reset</h1>
+        <p>Your password reset code is:</p>
+        <h2>{code}</h2>
+        <p>This code expires in 10 minutes.</p>
         """
-        subject = "Reset Your Password"
-        emails = [email]
-        send_email.delay(emails,subject,html_message)  
+
+        send_email.delay(
+        [email],
+        "Password Reset Code",
+        html_message
+    ) 
         return JSONResponse(
             content={
                 "message": "Please check your email for instructions to reset your password",
@@ -131,41 +152,71 @@ class UserService:
 
     async def reset_account_password(
     self,
-    token: str,
-    passwords, 
+    data,
     session: AsyncSession ,
 ):
-        new_password = passwords.new_password
-        confirm_password = passwords.confirm_new_password
+        user = await self.get_user_by_email(
+            data.email,
+            session
+        )
 
-        if new_password != confirm_password:
+        if not user:
+            raise UserNotFound()
+
+        if data.new_password != data.confirm_new_password:
             raise HTTPException(
-                detail="Passwords do not match", status_code=status.HTTP_400_BAD_REQUEST
+                status_code=400,
+                detail="Passwords do not match"
             )
 
-        token_data = decode_url_safe_token(token)
-        if token_data is None:
-            raise InvalidToken()
-
-        user_email = token_data.get("email")
-
-        if user_email:
-            user = await self.get_user_by_email(user_email, session)
-
-            if not user:
-                raise UserNotFound()
-
-            passwd_hash = generate_password_hash(new_password)
-            await self.update_user(user, {"hashed_password": passwd_hash}, session)
-
-            return JSONResponse(
-                content={"message": "Password reset Successfully"},
-                status_code=status.HTTP_200_OK,
+        if not user.reset_code_hash:
+            raise HTTPException(
+                status_code=400,
+                detail="No active reset request"
             )
+
+        if (
+            user.reset_code_expires_at
+            and datetime.utcnow() > user.reset_code_expires_at
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Reset code expired"
+            )
+
+        if user.reset_code_attempts >= 5:
+            raise HTTPException(
+                status_code=400,
+                detail="Too many attempts"
+            )
+
+        submitted_hash = hash_reset_code(data.code)
+
+        if submitted_hash != user.reset_code_hash:
+            user.reset_code_attempts += 1
+            await session.commit()
+
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid reset code"
+            )
+
+        user.hashed_password = generate_password_hash(
+            data.new_password
+        )
+
+        user.reset_code_hash = None
+        user.reset_code_expires_at = None
+        user.reset_code_attempts = 0
+
+        await session.commit()
 
         return JSONResponse(
-            content={"message": "Error occured during password reset."},
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                "message":
+                "Password reset successfully"
+            },
+            status_code=200
         )
         
     async def login_users(

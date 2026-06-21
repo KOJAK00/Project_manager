@@ -18,10 +18,12 @@ class User(SQLModel, table=True):
     email: EmailStr = Field(sa_column=Column(String(255),unique=True,nullable=False))
     hashed_password: str = Field(sa_column=Column(String(255),nullable=False))
     is_verified: bool = Field(default=False)
+    reset_code_hash: str = Field(sa_column=Column(String(64), nullable=True))
+    reset_code_expires_at:datetime = Field(sa_column=Column(DateTime, nullable=True))
+    reset_code_attempts:int = Field(sa_column=Column(Integer, default=0))
     projects: list["Project"] = Relationship(back_populates="users",link_model=ProjectMember)
     tasks: list["Task"] = Relationship(back_populates="assignee")
     comments: list["Comment"] = Relationship(back_populates="user")
-
 
 
 class Project(SQLModel, table=True):
