@@ -3,11 +3,10 @@ from src.db.models import Task, Project, ProjectMember
 from .schemas import TaskCreate,AssignTaskSchema,UpdateTaskStatus
 from src.errors import ProjectNotFound,TaskNotfound,TaskAlreaadyAssigned,UserNotInProject,DueDateOnHoliday
 from sqlmodel import select
-from src.auditlog.service import AuditService
 from src.db.enum import AuditAction
+from src.common.base_service import BaseService
 import httpx
-audit_service = AuditService()
-class TaskService:
+class TaskService(BaseService):
 
     async def is_holiday(
         self,
@@ -54,14 +53,14 @@ class TaskService:
         await session.commit()
         await session.refresh(task)
 
-        bg_tasks.add_task(
-            audit_service.create_log,
-            action=AuditAction.CREATE_TASK,
-            entity_type="TASK",
-            entity_id=task.id,
-            user_id=user.id,
-            session=session
-        ) 
+        self.create_audit(
+            bg_tasks,
+            AuditAction.CREATE_TASK,
+            "TASK",
+            task.id,
+            user.id,
+            session
+        )
         return task
     
     async def get_project_tasks(
@@ -133,14 +132,14 @@ class TaskService:
 
         await session.commit()
         await session.refresh(task)
-        bg_tasks.add_task(
-            audit_service.create_log,
-            action=AuditAction.UPDATE_TASK,
-            entity_type="TASK",
-            entity_id=task.id,
-            user_id=user.id,
-            session=session
-        ) 
+        self.create_audit(
+            bg_tasks,
+            AuditAction.UPDATE_TASK,
+            "TASK",
+            task.id,
+            user.id,
+            session
+        )
         return task
     
     async def delete_task(
@@ -154,14 +153,14 @@ class TaskService:
 
         if not task:
             raise TaskNotfound()
-        bg_task.add_task(
-            audit_service.create_log,
-            action=AuditAction.DELETE_TASK,
-            entity_type="TASK",
-            entity_id=task.id,
-            user_id=user.id,
-            session=session
-        ) 
+        self.create_audit(
+            bg_task,
+            AuditAction.DELETE_TASK,
+            "TASK",
+            task.id,
+            user.id,
+            session
+        )
         await session.delete(task)
         await session.commit()
 

@@ -4,10 +4,9 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.errors import ProjectalreadyExists,YoureNotMember,UserNotFound,InsufficientPermission,ProjectNotFound,MemberAlreadyExists,MemberNotfound
 from sqlmodel import select
 from src.db.enum import ROLE_LEVELS
-from src.auditlog.service import AuditService
-audit_service = AuditService()
+from src.common.base_service import BaseService
 
-class project_services():
+class project_services(BaseService):
     async def get_project_by_name(self,name: str,session: AsyncSession):
         statement = select(Project).where(Project.name == name)
 
@@ -33,14 +32,14 @@ class project_services():
         session.add(project)
         await session.commit()
         await session.refresh(project)
-        bg_tasks.add_task(
-            audit_service.create_log,
-            action=AuditAction.CREATE_PROJECT,
-            entity_type="PROJECT",
-            entity_id=project.id,
-            user_id=current_user.id,
-            session=session
-        ) 
+        self.create_audit(
+            bg_tasks,
+            AuditAction.CREATE_PROJECT,
+            "PROJECT",
+            project.id,
+            current_user.id,
+            session
+        )
         membership = ProjectMember(
             user_id=current_user.id,
             project_id=project.id,
@@ -128,14 +127,14 @@ class project_services():
 
             session.add(project)
 
-            bg_tasks.add_task(
-            audit_service.create_log,
-            action=AuditAction.UPDATE_PROJECT,
-            entity_type="PROJECT",
-            entity_id=project.id,
-            user_id=current_user.id,
-            session=session
-        ) 
+            self.create_audit(
+            bg_tasks,
+            AuditAction.UPDATE_PROJECT,
+            "PROJECT",
+            project.id,
+            current_user.id,
+            session
+        )
             await session.commit()
             await session.refresh(project)
 
@@ -153,14 +152,14 @@ class project_services():
                 Project,
                 project_id
             )
-            bg_tasks.add_task(
-            audit_service.create_log,
-            action=AuditAction.DELETE_PROJECT,
-            entity_type="PROJECT",
-            entity_id=project.id,
-            user_id=current_user.id,
-            session=session
-        ) 
+            self.create_audit(
+            bg_tasks,
+            AuditAction.DELETE_PROJECT,
+            "PROJECT",
+            project.id,
+            current_user.id,
+            session
+        )
             await session.delete(project)
 
             await session.commit()
@@ -200,14 +199,14 @@ class project_services():
             project_id=project_id,
             role=data.role
         )
-        bg_tasks.add_task(
-            audit_service.create_log,
-            action=AuditAction.ADD_MEMBER,
-            entity_type="PROJECT",
-            entity_id=project.id,
-            user_id=current_user.id,
-            session=session
-        ) 
+        self.create_audit(
+            bg_tasks,
+            AuditAction.ADD_MEMBER,
+            "PROJECT",
+            project.id,
+            current_user.id,
+            session
+        )
 
         session.add(member)
 
@@ -279,14 +278,14 @@ class project_services():
         await session.commit()
 
         await session.refresh(member)
-        bg_tasks.add_task(
-            audit_service.create_log,
-            action=AuditAction.CHANGE_ROLE,
-            entity_type="PROJECT",
-            entity_id=project_id,
-            user_id=current_user.id,
-            session=session
-        ) 
+        self.create_audit(
+            bg_tasks,
+            AuditAction.CHANGE_ROLE,
+            "PROJECT",
+            project_id,
+            current_user.id,
+            session
+        )
         return member
     
     async def remove_member(
