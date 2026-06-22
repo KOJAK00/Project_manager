@@ -12,3 +12,5 @@ asgiref
 itsdangerous
 celery
 httpx
+pandas
+openpyxl

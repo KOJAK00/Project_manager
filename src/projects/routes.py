@@ -1,4 +1,4 @@
-from fastapi import APIRouter,status,Depends,BackgroundTasks
+from fastapi import APIRouter,status,Depends,BackgroundTasks,UploadFile, File
 from .services import project_services
 from src.db.main import get_session
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -9,10 +9,17 @@ from src.auth.dependencies import get_current_user,IsVerified
 from src.db.enum import ProjectRole
 from src.db.models import User
 
+
+
 projects_router = APIRouter()
 projectservices = project_services()
 is_verified=IsVerified()
 
+@projects_router.post("/import")
+async def import_projects_excel(
+    file: UploadFile = File(...)
+):
+    return await projectservices.import_projects_excel(file)
 @projects_router.post(
     "/Create_project",  status_code=status.HTTP_201_CREATED
 )
@@ -150,3 +157,4 @@ async def remove_member(
         session,
         current_membership
     )
+

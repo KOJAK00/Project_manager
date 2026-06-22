@@ -5,7 +5,12 @@ from src.errors import ProjectalreadyExists,YoureNotMember,UserNotFound,Insuffic
 from sqlmodel import select
 from src.db.enum import ROLE_LEVELS
 from src.common.base_service import BaseService
+import os
+import uuid
+from src.celery_tasks import import_projects
 
+UPLOAD_DIR = "uploads"
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 class project_services(BaseService):
     async def get_project_by_name(self,name: str,session: AsyncSession):
         statement = select(Project).where(Project.name == name)
@@ -310,4 +315,21 @@ class project_services(BaseService):
 
         return {
             "message": "Member removed successfully"
+        }
+    
+    async def import_projects_excel(
+    self,
+    file
+):
+        filename = f"{uuid.uuid4()}.xlsx"
+        filepath = os.path.join(UPLOAD_DIR, filename)
+
+        with open(filepath, "wb") as buffer:
+            buffer.write(await file.read())
+
+        task = import_projects.delay(filepath)
+
+        return {
+            "task_id": task.id,
+            "message": "Import started"
         }
